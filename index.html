@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>売れ筋・欠品速報 | つがる市農産物直売所</title>
+  <style>
+    :root {
+      --primary: #1b7a43;
+      --alert: #d32f2f;
+      --notice: #e65100;
+      --bg: #f8faf9;
+      --card-bg: #ffffff;
+      --text: #333333;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      margin: 0; padding: 16px; background-color: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    .header { text-align: center; margin-bottom: 16px; }
+    .header h1 { font-size: 1.3rem; margin: 0 0 4px; color: var(--primary); }
+    .status-bar { font-size: 0.85rem; color: #666; display: flex; justify-content: center; align-items: center; gap: 8px; }
+    .sync-badge {
+      font-size: 0.75rem; background: #e8f5e9; color: var(--primary);
+      padding: 1px 6px; border-radius: 4px; display: none;
+    }
+    .card {
+      background: var(--card-bg); border-radius: 12px; padding: 16px; margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .card-title {
+      font-size: 1.1rem; font-weight: bold; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+    }
+    .card.notice { border-top: 4px solid #ffa000; }
+    .card.notice .card-title { color: var(--notice); }
+    .card.popular { border-top: 4px solid var(--primary); }
+    .card.popular .card-title { color: var(--primary); }
+    .card.shortage { border-top: 4px solid var(--alert); }
+    .card.shortage .card-title { color: var(--alert); }
+    .item-list { list-style: none; padding: 0; margin: 0; }
+    .item-list li {
+      padding: 10px 12px; border-bottom: 1px solid #eee; font-size: 1rem; font-weight: 500;
+    }
+    .item-list li:last-child { border-bottom: none; }
+    .message-box {
+      background: #fff8e1; border-left: 4px solid #ffa000; padding: 12px 14px; border-radius: 4px;
+      font-size: 0.98rem; white-space: pre-wrap; line-height: 1.6;
+    }
+    .loading { text-align: center; padding: 30px; font-weight: bold; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>つがる市農産物直売所</h1>
+    <div class="status-bar">
+      <span id="updateTime">読み込み中...</span>
+      <span id="syncBadge" class="sync-badge">最新確認中...</span>
+    </div>
+  </div>
+
+  <div id="content" style="display: none;">
+    <!-- 1番目：店舗からのお願い・連絡 -->
+    <div class="card notice">
+      <div class="card-title">📢 店舗からのお願い・連絡</div>
+      <div id="shopMessage" class="message-box"></div>
+    </div>
+
+    <!-- 2番目：売れてるもの -->
+    <div class="card popular">
+      <div class="card-title">🔥 売れてるもの</div>
+      <ul id="popularList" class="item-list"></ul>
+    </div>
+
+    <!-- 3番目：欠品・品薄 -->
+    <div class="card shortage">
+      <div class="card-title">📦 欠品・品薄</div>
+      <ul id="shortageList" class="item-list"></ul>
+    </div>
+  </div>
+
+  <div id="loading" class="loading">最新情報を取得中...</div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzqeZtrL-ckvMdNRKJ6DVD2ctv_uwC6YA-1H9xv1aftnxl0KBvSbHq7YoiRQyzT6q4z/exec";
+    const CACHE_KEY = "tsugaru_sokuhou_cache_v3";
+
+    function renderData(data) {
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("content").style.display = "block";
+      document.getElementById("updateTime").textContent = "最終更新: " + (data.lastUpdate || "本日更新");
+
+      document.getElementById("shopMessage").textContent = data.shopMessage || "本日も新鮮な出荷をお待ちしております！";
+
+      const popList = document.getElementById("popularList");
+      popList.innerHTML = (data.popularItems && data.popularItems.length > 0)
+        ? data.popularItems.map(item => `<li>${item}</li>`).join('')
+        : "<li>現在登録はありません</li>";
+
+      const shortList = document.getElementById("shortageList");
+      shortList.innerHTML = (data.shortageItems && data.shortageItems.length > 0)
+        ? data.shortageItems.map(item => `<li>${item}</li>`).join('')
+        : "<li>現在品薄・欠品商品はありません</li>";
+    }
+
+    // 1. 保存済みキャッシュがあれば0.05秒で即表示（SWR）
+    const cachedRaw = localStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+      try {
+        renderData(JSON.parse(cachedRaw));
+        document.getElementById("syncBadge").style.display = "inline-block";
+      } catch (e) {}
+    }
+
+    // 2. 裏側で最新データをGASから取得して差し替え
+    fetch(GAS_URL + "?t=" + new Date().getTime(), { cache: "no-store" })
+      .then(res => {
+        if (!res.ok) throw new Error("Network error");
+        return res.json();
+      })
+      .then(data => {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        renderData(data);
+        document.getElementById("syncBadge").style.display = "none";
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById("syncBadge").style.display = "none";
+        if (!cachedRaw) {
+          document.getElementById("loading").textContent = "データの読み込みに失敗しました。時間をおいて再読み込みしてください。";
+        }
+      });
+  </script>
+</body>
+</html>
