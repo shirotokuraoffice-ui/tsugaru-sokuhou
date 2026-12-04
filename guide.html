@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LINEの使い方・Q&A | つがる市農産物直売所</title>
+  <style>
+    :root {
+      --primary: #1b7a43;
+      --bg: #f4f6f5;
+      --card-bg: #ffffff;
+      --text: #333333;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      margin: 0; padding: 16px; background-color: var(--bg); color: var(--text); line-height: 1.6;
+    }
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 { font-size: 1.25rem; margin: 0 0 6px; color: var(--primary); }
+    .header p { margin: 0; font-size: 0.85rem; color: #666; }
+    .sync-badge {
+      font-size: 0.75rem; background: #e8f5e9; color: var(--primary);
+      padding: 2px 8px; border-radius: 4px; display: none; margin-top: 4px;
+    }
+    .section-title {
+      font-size: 1rem; font-weight: bold; margin: 22px 0 10px; color: var(--primary);
+      display: flex; align-items: center; gap: 6px; border-left: 4px solid var(--primary); padding-left: 8px;
+    }
+    .guide-card {
+      background: var(--card-bg); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .guide-card-head {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+      font-weight: bold; font-size: 0.98rem; color: #222;
+    }
+    .badge-icon {
+      background: #e8f5e9; color: var(--primary); width: 28px; height: 28px; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0;
+    }
+    .guide-card p { margin: 0; font-size: 0.88rem; color: #555; line-height: 1.5; white-space: pre-wrap; }
+    details {
+      background: var(--card-bg); border-radius: 10px; margin-bottom: 8px; padding: 12px 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    summary {
+      font-weight: bold; font-size: 0.92rem; cursor: pointer; color: #222; list-style: none;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "＋"; font-size: 1rem; color: var(--primary); font-weight: bold; }
+    details[open] summary::after { content: "−"; }
+    details p {
+      margin: 10px 0 0; color: #555; font-size: 0.88rem; line-height: 1.6;
+      border-top: 1px dashed #eee; padding-top: 8px; white-space: pre-wrap;
+    }
+    .tel-card {
+      margin-top: 24px; background: #ffffff; border-radius: 12px; padding: 16px;
+      text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .tel-card p { margin: 0 0 10px; font-size: 0.85rem; color: #666; }
+    .tel-btn {
+      display: block; width: 100%; box-sizing: border-box; background-color: var(--primary);
+      color: white; text-align: center; padding: 14px 0; border-radius: 10px;
+      text-decoration: none; font-size: 1.05rem; font-weight: bold; box-shadow: 0 2px 5px rgba(27,122,67,0.3);
+    }
+    .loading { text-align: center; padding: 30px; font-weight: bold; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📖 出荷者用LINE 使い方・Q&A</h1>
+    <p>つがる市農産物直売所（じょっぱりの里）</p>
+    <span id="syncBadge" class="sync-badge">最新確認中...</span>
+  </div>
+
+  <div id="loading" class="loading">読み込み中...</div>
+
+  <div id="content" style="display: none;">
+    <div id="menuSection">
+      <div class="section-title">メニューボタンの使い方</div>
+      <div id="menuContainer"></div>
+    </div>
+
+    <div id="qaSection">
+      <div class="section-title">よくある質問（Q&A）</div>
+      <div id="qaContainer"></div>
+    </div>
+
+    <div class="tel-card">
+      <p id="telNote">ご不明な点はお気軽に店舗までお電話ください</p>
+      <a id="telBtn" href="tel:0173252865" class="tel-btn">📞 店舗へ電話する（0173-25-2865）</a>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzqeZtrL-ckvMdNRKJ6DVD2ctv_uwC6YA-1H9xv1aftnxl0KBvSbHq7YoiRQyzT6q4z/exec";
+    const CACHE_KEY = "tsugaru_guide_cache_v4";
+
+    function renderGuide(data) {
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("content").style.display = "block";
+
+      const menuContainer = document.getElementById("menuContainer");
+      if (data.menus && data.menus.length > 0) {
+        document.getElementById("menuSection").style.display = "block";
+        menuContainer.innerHTML = data.menus.map(m => `
+          <div class="guide-card">
+            <div class="guide-card-head">
+              <span class="badge-icon">${m.icon || '📌'}</span>
+              <span>${m.title}</span>
+            </div>
+            <p>${m.body}</p>
+          </div>
+        `).join('');
+      } else {
+        document.getElementById("menuSection").style.display = "none";
+      }
+
+      const qaContainer = document.getElementById("qaContainer");
+      if (data.qas && data.qas.length > 0) {
+        document.getElementById("qaSection").style.display = "block";
+        qaContainer.innerHTML = data.qas.map(q => `
+          <details>
+            <summary>${q.question}</summary>
+            <p>${q.answer}</p>
+          </details>
+        `).join('');
+      } else {
+        document.getElementById("qaSection").style.display = "none";
+      }
+
+      if (data.telNote) {
+        document.getElementById("telNote").textContent = data.telNote;
+      }
+      if (data.telNumber) {
+        const cleanTel = data.telNumber.replace(/[^0-9]/g, '');
+        const telBtn = document.getElementById("telBtn");
+        telBtn.href = "tel:" + cleanTel;
+        telBtn.textContent = "📞 店舗へ電話する（" + data.telNumber + "）";
+      }
+    }
+
+    // 1. キャッシュ即表示
+    const cachedRaw = localStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+      try {
+        renderGuide(JSON.parse(cachedRaw));
+        document.getElementById("syncBadge").style.display = "inline-block";
+      } catch (e) {}
+    }
+
+    // 2. 裏側で最新取得
+    fetch(GAS_URL + "?type=guide&t=" + new Date().getTime(), { cache: "no-store" })
+      .then(res => {
+        if (!res.ok) throw new Error("Network error");
+        return res.json();
+      })
+      .then(data => {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        renderGuide(data);
+        document.getElementById("syncBadge").style.display = "none";
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById("syncBadge").style.display = "none";
+        if (!cachedRaw) {
+          document.getElementById("loading").textContent = "情報の読み込みに失敗しました。時間をおいて再読み込みしてください。";
+        }
+      });
+  </script>
+</body>
+</html>
